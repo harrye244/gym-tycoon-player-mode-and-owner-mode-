@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gym Owner Tycoon</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  </head>
+  <body>
+    <div class="onboarding-overlay" id="onboardingOverlay" aria-modal="true" role="dialog">
+      <section class="onboarding-card" id="signupStep">
+        <div class="auth-toggle">
+          <button class="auth-tab active" data-auth="signup">Sign Up</button>
+          <button class="auth-tab" data-auth="login">Log In</button>
+        </div>
+        <p class="eyebrow" id="authEyebrow">First day as owner</p>
+        <h2 id="authTitle">Create Your Gym</h2>
+        <form id="signupForm" class="signup-form">
+          <label>
+            <span>Email</span>
+            <input id="emailInput" type="email" autocomplete="email" required placeholder="owner@email.com" />
+          </label>
+          <label>
+            <span>Password</span>
+            <input id="passwordInput" type="password" autocomplete="current-password" minlength="4" required placeholder="4+ characters" />
+          </label>
+          <label id="nameLabel">
+            <span id="nameInputLabel">Gym name</span>
+            <input id="gymNameInput" type="text" maxlength="26" required placeholder="Iron District" />
+          </label>
+          <p class="form-note" id="authNote">Your progress saves to your account and syncs across devices.</p>
+          <button class="primary-button" type="submit" id="authSubmit">Sign Up</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="tutorial-overlay hidden" id="newTutorialOverlay" aria-modal="true" role="dialog">
+        <div class="tutorial-panel">
+          <div class="tutorial-header">
+            <p class="tutorial-eyebrow" id="newTutorialEyebrow">Owner Mode</p>
+            <h2 id="newTutorialTitle">Welcome to Gym Tycoon</h2>
+            <button class="tutorial-close" id="newTutorialClose" type="button" aria-label="Close tutorial">✕</button>
+          </div>
+          <div class="tutorial-content">
+            <p id="newTutorialText">Let's get started with the basics!</p>
+            <div class="tutorial-promo-card hidden" id="tutorialPromoCard">
+              <p class="tutorial-promo-kicker">New mode unlocked</p>
+              <h3 id="tutorialPromoTitle">Want to train your own character too?</h3>
+              <p id="tutorialPromoBody">Switch to Player Mode to build muscle, level up, and become the strongest athlete.</p>
+            </div>
+            <div class="tutorial-highlight" id="newTutorialHighlight"></div>
+          </div>
+          <div class="tutorial-footer">
+            <div class="tutorial-steps" id="newTutorialSteps"></div>
+            <div class="tutorial-actions-primary">
+              <button class="tutorial-button accent hidden" id="newTutorialTryPlayer" type="button">Try Player Mode</button>
+            </div>
+            <div class="tutorial-buttons">
+              <button class="tutorial-button secondary" id="newTutorialSkip" type="button">Skip</button>
+              <button class="tutorial-button primary" id="newTutorialBack">Back</button>
+              <button class="tutorial-button primary" id="newTutorialNext">Next</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    <main class="app">
+      <section class="gym-floor" aria-label="Gym floor">
+        <div class="topbar">
+          <div>
+            <p class="eyebrow">Gym Owner Tycoon</p>
+            <h1 id="gymName">Iron District</h1>
+          </div>
+          <div class="top-actions">
+            <span id="accountBadge" class="account-badge">Guest</span>
+            <button id="settingsButton" class="mode-switch" type="button">Settings</button>
+            <button id="modeSwitchButton" class="mode-switch" type="button">Switch Mode</button>
+            <button id="characterBtn" class="mode-switch player-only hidden" type="button">My Character</button>
+            <button id="newDayButton" class="primary-button">Open Next Day</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <article>
+            <span id="cashLabel">Cash</span>
+            <strong id="cashStat">$0</strong>
+          </article>
+          <article>
+            <span id="membersLabel">Members</span>
+            <strong id="membersStat">0</strong>
+          </article>
+          <article>
+            <span id="repLabel">Reputation</span>
+            <strong id="repStat">0</strong>
+          </article>
+          <article>
+            <span id="dayLabel">Day</span>
+            <strong id="dayStat">1</strong>
+          </article>
+          <article>
+            <span id="rebirthLabel">Rebirths</span>
+            <strong id="rebirthStat">0</strong>
+          </article>
+          <article>
+            <span>Gems</span>
+            <strong id="gemStat">0</strong>
+          </article>
+        </div>
+
+        <div class="floor-wrap">
+          <div class="floor-header">
+            <div>
+              <span class="label">Live Floor</span>
+              <p id="moodLine">Doors are ready. Time to build a better gym.</p>
+            </div>
+            <div class="floor-controls owner-only hidden" id="floorControls">
+              <button class="floor-button" data-floor="1">1F</button>
+              <button class="floor-button" data-floor="2">2F</button>
+              <button class="floor-button" data-floor="3">3F</button>
+              <button class="floor-button" data-floor="4">4F</button>
+              <button class="floor-button" data-floor="5">5F</button>
+              <button class="floor-button" data-floor="6">6F</button>
+            </div>
+            <div class="floor-controls player-only hidden" id="playerFloorControls">
+              <button class="floor-button" data-floor="1">1F</button>
+              <button class="floor-button" data-floor="2">2F</button>
+              <button class="floor-button" data-floor="3">3F</button>
+              <button class="floor-button" data-floor="4">4F</button>
+              <button class="floor-button" data-floor="5">5F</button>
+              <button class="floor-button" data-floor="6">6F</button>
+              <button class="floor-button" data-floor="7">7F</button>
+              <button class="floor-button" data-floor="8">8F</button>
+            </div>
+            <div class="rating" id="ratingStars">☆☆☆☆☆</div>
+          </div>
+          <div class="floor" id="floor"></div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="tabs" role="tablist" aria-label="Management tabs">
+          <button class="tab player-only hidden" data-tab="train">Train</button>
+          <button class="tab player-only hidden" data-tab="shop">Shop</button>
+          <button class="tab player-only hidden" data-tab="food">Food</button>
+          <button class="tab active" data-tab="upgrades">Upgrades<span class="notification-dot" id="requestNotification"></span></button>
+          <button class="tab" data-tab="staff">Staff</button>
+          <button class="tab" data-tab="leaderboard">Ranks</button>
+          <button class="tab" data-tab="rebirth">Rebirth<span class="notification-dot" id="rebirthNotification"></span></button>
+          <button class="tab" data-tab="gems">Gems</button>
+          <button class="tab" data-tab="chain">Chain</button>
+          <button class="tab" data-tab="social" id="socialTabButton">Social<span class="notification-dot" id="socialNotification"></span></button>
+          <button class="tab" data-tab="events">Events</button>
+        </div>
+
+        <section class="tab-panel player-only" id="trainPanel">
+          <div class="panel-title">
+            <h2>Train Player</h2>
+            <p>Click a machine on the floor, then click the gym to workout. Rest day earns $15.</p>
+          </div>
+          <div id="playerActions" class="shop-list"></div>
+          <div class="player-progress">
+            <span>Level progress</span>
+            <div><span id="playerXpBar"></span></div>
+            <strong id="playerXpText">0/100 XP</strong>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="shopPanel">
+          <div class="panel-title player-only">
+            <h2>Shop</h2>
+            <p>Gem boosts for training (5 min each), plus quick cash buys at the counter.</p>
+          </div>
+          <div class="panel-title owner-only hidden">
+            <h2>Shop</h2>
+            <p>Gem boosts for your gym (5 minutes each, 5-hour cooldown per boost).</p>
+          </div>
+          <div class="player-only">
+            <div class="player-buff-wrap">
+              <span class="label">Active boosts</span>
+              <div id="playerBuffList" class="player-buff-list"></div>
+            </div>
+            <div id="playerPotionList" class="shop-list"></div>
+          </div>
+          <div class="owner-only hidden owner-boost-shop">
+            <div class="player-buff-wrap">
+              <span class="label">Active boosts</span>
+              <div id="ownerBuffList" class="player-buff-list"></div>
+            </div>
+            <div id="ownerPotionList" class="shop-list"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel player-only" id="foodPanel">
+          <div class="panel-title">
+            <h2>Food & Diet</h2>
+            <p>Eat to gain calories. Bulk for muscle gains, cut for fitness gains.</p>
+          </div>
+          <div class="diet-selector">
+            <span class="label">Diet Mode</span>
+            <div class="diet-buttons">
+              <button class="diet-button" data-diet="bulk">Bulk</button>
+              <button class="diet-button" data-diet="maintain">Maintain</button>
+              <button class="diet-button" data-diet="cut">Cut</button>
+            </div>
+          </div>
+          <div class="calorie-bar">
+            <span class="label">Calories</span>
+            <div class="calorie-progress">
+              <div id="calorieBar"></div>
+            </div>
+            <strong id="calorieText">2000/3000 kcal</strong>
+          </div>
+          <div id="foodList" class="shop-list"></div>
+        </section>
+
+        <section class="tab-panel active" id="upgradesPanel">
+          <div class="panel-title">
+            <h2>Spend Money</h2>
+            <p>Better equipment pulls more members and higher daily income.</p>
+          </div>
+          <div class="request-panel owner-only hidden" id="customerRequestPanel">
+            <div class="request-head">
+              <h3>Customer Feedback</h3>
+              <span class="request-timer" id="customerRequestTimer">No request</span>
+            </div>
+            <p class="request-text" id="customerRequestText">No active requests.</p>
+            <div class="request-meta">
+              <span class="request-progress" id="customerRequestProgress"></span>
+              <span class="request-reward" id="customerRequestReward"></span>
+            </div>
+          </div>
+          <div id="upgradesList" class="shop-list"></div>
+        </section>
+
+        <section class="tab-panel" id="staffPanel">
+          <div class="panel-title">
+            <h2>Run The Gym</h2>
+            <p>Set pricing and hire staff to improve reputation.</p>
+          </div>
+          <label class="price-control">
+            <span>Membership price</span>
+            <input id="priceSlider" type="range" min="20" max="95" step="5" value="35" />
+            <strong id="priceValue">$35/day</strong>
+          </label>
+          <div class="debt-recovery">
+            <div>
+              <h3>Emergency Promo</h3>
+              <p id="recoveryText">Available when your cash drops below $0.</p>
+            </div>
+            <button id="recoveryButton" class="buy-button" type="button">Locked</button>
+          </div>
+          <div id="staffList" class="shop-list"></div>
+        </section>
+
+        <section class="tab-panel" id="eventsPanel">
+          <div class="panel-title">
+            <h2>Daily Log</h2>
+            <p>Watch what your choices do to the business.</p>
+          </div>
+          <ol id="log" class="log"></ol>
+        </section>
+
+        <section class="tab-panel" id="leaderboardPanel">
+          <div class="panel-title">
+            <h2>Area Rankings</h2>
+            <p>Other gyms keep growing every day. Reputation decides the leaderboard.</p>
+          </div>
+          <div id="leaderboardList" class="leaderboard"></div>
+        </section>
+
+        <section class="tab-panel" id="rebirthPanel">
+          <div class="panel-title">
+            <h2>Rebirth</h2>
+            <p>Restart your gym for permanent bonuses and stronger equipment.</p>
+          </div>
+          <div class="rebirth-box">
+            <div>
+              <span>Required reputation</span>
+              <strong id="rebirthRequirement">100</strong>
+            </div>
+            <div>
+              <span>Permanent boost</span>
+              <strong id="rebirthBoost">0%</strong>
+            </div>
+            <button id="rebirthButton" class="primary-button rebirth-button">Rebirth Gym</button>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="gemsPanel">
+          <div class="panel-title">
+            <h2>Gems</h2>
+            <p>The rarest currency. Earn it by playing, rebirthing, logging in daily, and building reputation.</p>
+          </div>
+          <div class="gem-box">
+            <div class="gem-total">
+              <span>Your gems</span>
+              <strong id="gemPanelTotal">0</strong>
+            </div>
+            <div class="gem-row">
+              <div>
+                <h3>Hourly Play Reward</h3>
+                <p id="hourlyGemText">1 gem every hour played.</p>
+              </div>
+              <span id="hourlyGemTimer">60:00</span>
+            </div>
+            <div class="gem-row">
+              <div>
+                <h3>Daily Reward</h3>
+                <p id="dailyGemText">Claim 3 gems once per day.</p>
+              </div>
+              <button id="dailyGemButton" class="buy-button" type="button">Claim</button>
+            </div>
+            <div class="gem-row">
+              <div>
+                <h3>Reputation Bonus</h3>
+                <p id="repGemText">Reach reputation milestones for extra gems.</p>
+              </div>
+              <span id="repGemNext">25 rep</span>
+            </div>
+            <div class="gem-row">
+              <div>
+                <h3>Rebirth Bonus</h3>
+                <p>Every rebirth gives 5 gems.</p>
+              </div>
+              <span>+5</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="chainPanel">
+          <div class="panel-title">
+            <h2>Gym Chain</h2>
+            <p id="chainPanelText">Reach rebirth 10 to buy more gyms around the city.</p>
+          </div>
+          <div id="chainSummary" class="chain-summary"></div>
+          <div id="chainList" class="shop-list"></div>
+        </section>
+
+        <section class="tab-panel" id="socialPanel">
+          <div class="panel-title">
+            <h2>Social Feed</h2>
+            <p>Post updates, read the timeline, and watch followers turn into clout (and customers).</p>
+          </div>
+          <div class="social-stats">
+            <div class="social-stat">
+              <span class="label">Account</span>
+              <strong id="socialAccountName">-</strong>
+              <small id="socialAccountHint">-</small>
+            </div>
+            <div class="social-stat">
+              <span class="label">Followers</span>
+              <strong id="socialFollowerCount">0</strong>
+              <small id="socialFollowerTrend">-</small>
+            </div>
+          </div>
+
+          <div class="social-compose">
+            <textarea id="socialPostInput" rows="3" placeholder="Post something..."></textarea>
+            <div class="social-compose-actions">
+              <button id="socialPostButton" class="primary-button" type="button">Post</button>
+              <button id="socialQuickPostButton" class="buy-button" type="button">Quick Post</button>
+            </div>
+          </div>
+
+          <div class="social-subtabs" role="tablist" aria-label="Social views">
+            <button id="socialSubtabFeed" class="social-subtab active" type="button" data-social-view="feed">Feed</button>
+            <button id="socialSubtabNotifications" class="social-subtab" type="button" data-social-view="notifications">
+              Notifications <span id="socialUnreadBadge" class="social-unread-badge hidden">0</span>
+            </button>
+          </div>
+
+          <div id="socialFeedView">
+            <ol id="socialFeed" class="social-feed"></ol>
+          </div>
+
+          <div id="socialNotificationsView" class="hidden">
+            <div class="social-notify-actions">
+              <span class="label">The app is judging you in real time.</span>
+              <button id="socialClearNotifications" class="buy-button" type="button">Clear</button>
+            </div>
+            <ol id="socialNotifications" class="social-notifications"></ol>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <div id="characterModal" class="character-modal-overlay hidden" aria-modal="true" role="dialog">
+      <div class="character-modal">
+        <button id="characterModalClose" class="modal-close" type="button" aria-label="Close">×</button>
+        <h2>My Character</h2>
+        <div class="character-layout">
+          <div class="character-preview-col">
+            <div id="characterPreview" class="character-preview"></div>
+            <div id="characterCustomize" class="character-customize"></div>
+          </div>
+          <div id="characterStats" class="character-stats"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="chainGymModal" class="character-modal-overlay hidden" aria-modal="true" role="dialog">
+      <div class="character-modal chain-gym-modal">
+        <button id="chainGymModalClose" class="modal-close" type="button" aria-label="Close">×</button>
+        <div id="chainGymModalContent" class="chain-gym-modal-content"></div>
+      </div>
+    </div>
+
+    <div id="settingsModal" class="character-modal-overlay hidden" aria-modal="true" role="dialog">
+      <div class="character-modal">
+        <button id="settingsModalClose" class="modal-close" type="button" aria-label="Close">×</button>
+        <h2>Settings</h2>
+        <div class="settings-layout">
+          <div class="settings-section">
+            <h3>Account</h3>
+            <p class="settings-email" id="settingsEmail">Not logged in</p>
+            <button id="logoutButton" class="buy-button" type="button">Log Out</button>
+          </div>
+          <div class="settings-section">
+            <h3>Game Data</h3>
+            <p>Reset all progress and start fresh.</p>
+            <button id="resetGameButton" class="buy-button" type="button">Reset Game</button>
+          </div>
+          <div class="settings-section">
+            <h3>Tutorial</h3>
+            <p>Replay the tutorial to learn the basics again.</p>
+            <button id="replayTutorialButton" class="buy-button" type="button">Replay Tutorial</button>
+          </div>
+          <div class="settings-section">
+            <h3>Info</h3>
+            <p>Gym Owner Tycoon v1.0</p>
+            <p>Your progress saves to your Firebase account.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./src/script.js"></script>
+  </body>
+</html>
