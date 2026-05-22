@@ -181,12 +181,12 @@ async function getSupabaseAuthHeaders() {
   try {
     const token = await user.getIdToken();
     return {
-      "Authorization": `Bearer ${token}`,
+      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
       "apikey": SUPABASE_ANON_KEY,
+      "X-Firebase-Token": token,
       "Content-Type": "application/json",
     };
   } catch (e) {
-    console.warn("[PotionCooldown] Failed to get auth token:", e);
     return null;
   }
 }

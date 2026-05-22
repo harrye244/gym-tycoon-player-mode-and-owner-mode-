@@ -5,7 +5,7 @@ import { jwtVerify } from "npm:jose@5";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey, X-Firebase-Token",
 };
 
 const COOLDOWN_MS = 5 * 60 * 60 * 1000;
@@ -73,18 +73,17 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing authorization" }), {
+    const firebaseToken = req.headers.get("X-Firebase-Token");
+    if (!firebaseToken) {
+      return new Response(JSON.stringify({ error: "Missing X-Firebase-Token header" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const token = authHeader.replace("Bearer ", "");
-    const userInfo = await verifyFirebaseToken(token);
+    const userInfo = await verifyFirebaseToken(firebaseToken);
     if (!userInfo) {
-      return new Response(JSON.stringify({ error: "Invalid token" }), {
+      return new Response(JSON.stringify({ error: "Invalid Firebase token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
