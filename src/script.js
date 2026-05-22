@@ -164,19 +164,35 @@ const db = firebase.firestore();
 const SUPABASE_URL = "https://gqybeogdeeojbvlneumi.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxeWJlb2dkZWVvamJ2bG5ldW1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzMTEzODksImV4cCI6MjA5NDg4NzM4OX0.LpVQ8y9GdftnOKdOPtAZHDUhIaChoX_NdbmdvMJAVLU";
 
+let _supabaseBackoffUntil = 0;
+const SUPABASE_BACKOFF_MS = 30000;
+
+function _supabaseIsBlocked() {
+  return Date.now() < _supabaseBackoffUntil;
+}
+
+function _supabaseBlockRequests() {
+  _supabaseBackoffUntil = Date.now() + SUPABASE_BACKOFF_MS;
+}
+
 async function getSupabaseAuthHeaders() {
   const user = auth.currentUser;
   if (!user) return null;
-  const token = await user.getIdToken();
-  return {
-    "Authorization": `Bearer ${token}`,
-    "apikey": SUPABASE_ANON_KEY,
-    "Content-Type": "application/json",
-  };
+  try {
+    const token = await user.getIdToken();
+    return {
+      "Authorization": `Bearer ${token}`,
+      "apikey": SUPABASE_ANON_KEY,
+      "Content-Type": "application/json",
+    };
+  } catch (e) {
+    console.warn("[PotionCooldown] Failed to get auth token:", e);
+    return null;
+  }
 }
 
 async function serverRecordPotionUse(potionId, mode, cooldownMs) {
-  if (!SUPABASE_URL || !auth.currentUser) return;
+  if (!SUPABASE_URL || !auth.currentUser || _supabaseIsBlocked()) return;
   try {
     const headers = await getSupabaseAuthHeaders();
     if (!headers) return;
@@ -186,16 +202,15 @@ async function serverRecordPotionUse(potionId, mode, cooldownMs) {
       body: JSON.stringify({ potion_id: potionId, mode, cooldown_ms: cooldownMs }),
     });
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      console.warn("[PotionCooldown] Server rejected:", data.error || res.status);
+      if (res.status === 401 || res.status === 403) _supabaseBlockRequests();
     }
-  } catch (e) {
-    console.warn("[PotionCooldown] Failed to record:", e);
+  } catch (_) {
+    _supabaseBlockRequests();
   }
 }
 
 async function serverCheckPotionCooldowns(mode) {
-  if (!SUPABASE_URL || !auth.currentUser) return {};
+  if (!SUPABASE_URL || !auth.currentUser || _supabaseIsBlocked()) return {};
   try {
     const headers = await getSupabaseAuthHeaders();
     if (!headers) return {};
@@ -203,7 +218,10 @@ async function serverCheckPotionCooldowns(mode) {
       method: "GET",
       headers,
     });
-    if (!res.ok) return {};
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) _supabaseBlockRequests();
+      return {};
+    }
     const data = await res.json();
     const map = {};
     for (const c of data.cooldowns || []) {
@@ -212,14 +230,17 @@ async function serverCheckPotionCooldowns(mode) {
       }
     }
     return map;
-  } catch (e) {
-    console.warn("[PotionCooldown] Failed to check:", e);
+  } catch (_) {
+    _supabaseBlockRequests();
     return {};
   }
 }
 
+let _syncInProgress = false;
+
 async function syncServerCooldowns() {
-  if (!SUPABASE_URL || !auth.currentUser) return;
+  if (!SUPABASE_URL || !auth.currentUser || _supabaseIsBlocked() || _syncInProgress) return;
+  _syncInProgress = true;
   try {
     const [ownerCooldowns, playerCooldowns] = await Promise.all([
       serverCheckPotionCooldowns("owner"),
@@ -241,8 +262,10 @@ async function syncServerCooldowns() {
         }
       }
     }
-  } catch (e) {
-    console.warn("[PotionCooldown] Sync failed:", e);
+  } catch (_) {
+    _supabaseBlockRequests();
+  } finally {
+    _syncInProgress = false;
   }
 }
 
